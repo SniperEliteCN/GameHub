@@ -1,0 +1,1131 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>太阳系游戏中心</title>
+<!-- 卡通字体：加载失败时自动回退到中文系统字体栈，页面不会白屏 -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Fredoka:wght@400;600&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --font-fun: 'Luckiest Guy', 'Fredoka', 'ZCOOL KuaiLe', 'PingFang SC', 'Microsoft YaHei', 'Heiti SC', sans-serif;
+    --ink: #eaf2ff;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #02020a; }
+  body {
+    font-family: var(--font-fun);
+    color: var(--ink);
+    background: #050514;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: default;
+  }
+
+  /* ============ 深空背景：多层星云（可循环平移，不露白） ============ */
+  .nebula {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background-color: #050514;
+    background-image:
+      radial-gradient(ellipse 55% 42% at 22% 26%, rgba(88, 44, 160, .38), transparent 70%),
+      radial-gradient(ellipse 50% 38% at 78% 32%, rgba(24, 90, 160, .32), transparent 70%),
+      radial-gradient(ellipse 58% 46% at 52% 82%, rgba(150, 40, 110, .26), transparent 70%),
+      radial-gradient(ellipse 36% 28% at 10% 76%, rgba(20, 110, 90, .22), transparent 70%),
+      radial-gradient(ellipse 40% 32% at 90% 72%, rgba(170, 90, 30, .16), transparent 70%);
+    background-repeat: repeat;
+    background-size: 1200px 800px;
+    animation: nebulaDrift 220s linear infinite;
+  }
+
+  /* ============ 多层视差星空 ============ */
+  .star-layer { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; overflow: hidden; z-index: 0; pointer-events: none; will-change: transform; }
+  .star-drift { position: absolute; left: 0; top: 0; width: 1px; height: 1px; will-change: transform; }
+  @keyframes nebulaDrift { from { background-position: 0 0; } to { background-position: 1200px 0; } }
+  @keyframes drift1 { from { transform: translateX(0); } to { transform: translateX(-1600px); } }
+  @keyframes drift2 { from { transform: translateX(0); } to { transform: translateX(-1600px); } }
+  @keyframes twinkle { 0%, 100% { opacity: .15; } 50% { opacity: 1; } }
+  .tw { position: fixed; border-radius: 50%; background: #fff; z-index: 0; pointer-events: none; animation: twinkle 3s ease-in-out infinite; }
+
+  /* ============ 可拖拽缩放的太阳系世界 ============ */
+  #space { position: fixed; inset: 0; z-index: 1; overflow: hidden; background: #050514; }
+  /* 平移/缩放作用在内层 #world 上：合成层只覆盖太阳系本体，
+     其余区域始终由 #space 深色底 + 星云垫住，拖动时不再闪白底 */
+  #world { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-origin: 0 0; will-change: transform; }
+
+  /* 太阳 */
+  #sun {
+    position: absolute; left: 0; top: 0; width: 96px; height: 96px;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: radial-gradient(circle at 38% 35%, #fff7c4 0%, #ffd94d 35%, #ff9a1f 68%, #f26b00 100%);
+    box-shadow:
+      0 0 30px 8px rgba(255, 190, 60, .85),
+      0 0 80px 24px rgba(255, 140, 30, .45),
+      0 0 160px 60px rgba(255, 110, 20, .18);
+    animation: sunPulse 4s ease-in-out infinite;
+    z-index: 5;
+  }
+  @keyframes sunPulse {
+    0%, 100% { box-shadow: 0 0 30px 8px rgba(255,190,60,.85), 0 0 80px 24px rgba(255,140,30,.45), 0 0 160px 60px rgba(255,110,20,.18); }
+    50% { box-shadow: 0 0 40px 12px rgba(255,200,80,.95), 0 0 100px 34px rgba(255,150,40,.55), 0 0 190px 70px rgba(255,120,30,.24); }
+  }
+  .sun-label {
+    position: absolute; left: 0; top: 62px; transform: translate(-50%, 0);
+    font-size: 15px; letter-spacing: 2px; color: #ffd94d; text-shadow: 0 0 10px rgba(255,180,50,.8);
+    white-space: nowrap; z-index: 5;
+  }
+
+  /* 轨道 */
+  .orbit {
+    position: absolute; left: 0; top: 0;
+    transform: translate(-50%, -50%);
+    border: 1px dashed rgba(140, 170, 255, .18);
+    border-radius: 50%;
+    transition: border-color .25s, box-shadow .25s;
+    pointer-events: none;
+  }
+  .orbit.hot { border-color: rgba(150, 200, 255, .75); box-shadow: 0 0 18px rgba(120, 180, 255, .35), inset 0 0 18px rgba(120, 180, 255, .18); }
+
+  /* 行星 */
+  .planetPos {
+    position: absolute; left: 0; top: 0;
+    transform: translate(-50%, -50%);
+    z-index: 10;
+    cursor: pointer;
+    /* 扩大触摸热区 */
+    padding: 10px;
+  }
+  .planet {
+    width: 100%; height: 100%;
+    border-radius: 50%;
+    background-size: cover;
+    background-position: center;
+    box-shadow: inset -6px -6px 12px rgba(0, 0, 0, .55), inset 4px 4px 8px rgba(255, 255, 255, .18), 0 0 10px rgba(0, 0, 0, .4);
+    transition: transform .2s ease, box-shadow .2s ease;
+    position: relative;
+  }
+  .planetPos:hover .planet, .planetPos.focus .planet {
+    transform: scale(1.28);
+    box-shadow: inset -6px -6px 12px rgba(0, 0, 0, .5), 0 0 22px 6px rgba(180, 210, 255, .55), 0 0 40px 12px rgba(120, 170, 255, .25);
+    z-index: 30;
+  }
+  .planetPos:hover { z-index: 30; }
+  .p-label {
+    position: absolute; left: 50%; top: 100%; margin-top: 10px;
+    transform: translate(-50%, 0);
+    font-size: 13px; letter-spacing: 1px; white-space: nowrap;
+    color: #dfeaff; text-shadow: 0 0 8px rgba(0, 0, 0, .9), 0 0 12px rgba(0, 0, 0, .6);
+    background: rgba(10, 15, 40, .65);
+    border: 1px solid rgba(140, 180, 255, .35);
+    border-radius: 10px;
+    padding: 3px 10px;
+    opacity: 0; transition: opacity .2s;
+    pointer-events: none;
+    z-index: 40;
+  }
+  .planetPos:hover .p-label, .planetPos.focus .p-label { opacity: 1; }
+
+  /* 土星光环 */
+  .ring {
+    position: absolute; left: 50%; top: 50%;
+    border-radius: 50%;
+    border: 5px solid rgba(232, 205, 160, .55);
+    box-shadow: 0 0 8px rgba(232, 205, 160, .3), inset 0 0 8px rgba(232, 205, 160, .25);
+    transform: translate(-50%, -50%) rotate(-18deg);
+    pointer-events: none;
+    z-index: -1;
+  }
+  .ring.front {
+    z-index: 2;
+    /* 前半环：只露出下半，盖在星球前面，营造穿插感 */
+    clip-path: inset(55% 0 0 0);
+  }
+
+  /* ============ 提示与版本 ============ */
+  #hint {
+    position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%);
+    z-index: 20; pointer-events: none;
+    font-size: 14px; letter-spacing: 2px;
+    color: rgba(200, 220, 255, .75);
+    text-shadow: 0 0 8px rgba(0, 0, 0, .9);
+    white-space: nowrap;
+  }
+  #version {
+    position: fixed; left: 12px; bottom: calc(4px + env(safe-area-inset-bottom, 0px));
+    z-index: 20; pointer-events: none;
+    font-size: 10px; color: rgba(160, 180, 220, .4);
+    font-family: 'Fredoka', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  }
+  #bootHint {
+    position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    z-index: 15; max-width: 82vw; text-align: center;
+    font-size: 14px; line-height: 1.8; color: rgba(220, 230, 255, .8);
+    background: rgba(10, 14, 36, .85); border: 1px solid rgba(140, 180, 255, .3);
+    border-radius: 14px; padding: 16px 22px;
+  }
+  /* JS 正常运行时会立刻移除 bootHint；留在屏上 = 当前容器不执行脚本（如微信文件预览） */
+
+  /* ============ 确认弹窗 ============ */
+  #modalMask {
+    position: fixed; inset: 0; z-index: 100;
+    background: rgba(2, 4, 14, .72);
+    display: none; align-items: center; justify-content: center;
+    backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+  }
+  #modalMask.show { display: flex; }
+  #modal {
+    width: min(88vw, 380px);
+    background: linear-gradient(160deg, #141a3e 0%, #0c1030 100%);
+    border: 1px solid rgba(150, 190, 255, .4);
+    border-radius: 22px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, .7), 0 0 40px rgba(90, 140, 255, .18);
+    padding: 26px 24px 22px;
+    text-align: center;
+    animation: pop .22s ease;
+  }
+  @keyframes pop { from { transform: scale(.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  #modalDot {
+    width: 46px; height: 46px; border-radius: 50%; margin: 0 auto 12px;
+    box-shadow: 0 0 16px rgba(255, 255, 255, .25);
+  }
+  #modalPlanet { font-size: 12px; letter-spacing: 3px; color: rgba(170, 195, 255, .7); margin-bottom: 4px; }
+  #modalName { font-size: 26px; letter-spacing: 2px; margin-bottom: 10px; text-shadow: 0 0 14px rgba(130, 180, 255, .5); }
+  #modalDesc { font-size: 14px; line-height: 1.8; color: rgba(215, 228, 255, .85); margin-bottom: 20px; font-family: 'Fredoka', 'ZCOOL KuaiLe', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
+  .btnRow { display: flex; gap: 12px; justify-content: center; }
+  .btn {
+    font-family: var(--font-fun);
+    font-size: 16px; letter-spacing: 2px;
+    border: none; border-radius: 999px;
+    padding: 10px 26px; cursor: pointer;
+    transition: transform .15s, filter .15s;
+  }
+  .btn:active { transform: scale(.94); }
+  .btn-go { background: linear-gradient(135deg, #ffb347, #ff7a3c); color: #2b1600; box-shadow: 0 4px 16px rgba(255, 140, 50, .45); }
+  .btn-go:hover { filter: brightness(1.1); }
+  .btn-cancel { background: rgba(255, 255, 255, .1); color: rgba(220, 232, 255, .8); border: 1px solid rgba(180, 200, 255, .3); }
+
+  /* ============ 游戏内嵌视图（iframe 全屏） ============ */
+  #gameview {
+    position: fixed; inset: 0; z-index: 200;
+    display: none; flex-direction: column;
+    background: #06060f;
+  }
+  #gameview.show { display: flex; }
+  #gvBar {
+    display: flex; align-items: center; gap: 10px;
+    padding: calc(8px + env(safe-area-inset-top, 0px)) 14px 8px;
+    background: linear-gradient(180deg, #101638, #0a0e26);
+    border-bottom: 1px solid rgba(140, 180, 255, .25);
+    flex: none;
+  }
+  #gvDot { width: 16px; height: 16px; border-radius: 50%; flex: none; box-shadow: 0 0 8px rgba(255, 255, 255, .3); }
+  #gvTitle { font-size: 16px; letter-spacing: 1px; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #gvTip { font-size: 11px; color: rgba(180, 200, 240, .55); font-family: 'Fredoka', 'PingFang SC', 'Microsoft YaHei', sans-serif; white-space: nowrap; }
+  #gvClose {
+    flex: none; font-family: var(--font-fun); font-size: 14px;
+    background: rgba(255, 110, 90, .18); color: #ffb3a6;
+    border: 1px solid rgba(255, 130, 110, .45); border-radius: 999px;
+    padding: 6px 16px; cursor: pointer;
+  }
+  #gvClose:active { transform: scale(.94); }
+  #gvFrameWrap { flex: 1; position: relative; }
+  #gvFrame { position: absolute; inset: 0; width: 100%; height: 100%; border: none; background: #0b0b18; }
+
+  /* ============ 轻提示 Toast ============ */
+  #toast {
+    position: fixed; left: 50%; top: 44%;
+    transform: translate(-50%, -50%) scale(.8);
+    z-index: 300;
+    background: linear-gradient(160deg, #1a2148, #101436);
+    border: 1px solid rgba(150, 190, 255, .45);
+    border-radius: 16px;
+    padding: 16px 28px;
+    font-size: 17px; letter-spacing: 1px;
+    box-shadow: 0 14px 44px rgba(0, 0, 0, .65), 0 0 30px rgba(100, 150, 255, .2);
+    opacity: 0; pointer-events: none;
+    transition: opacity .25s, transform .25s;
+    max-width: 80vw; text-align: center;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+
+  /* ============ 密码门 ============ */
+  #pwMask {
+    position: fixed; inset: 0; z-index: 600;
+    background: rgba(2, 4, 14, .72);
+    display: none; align-items: center; justify-content: center;
+    backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+  }
+  #pwMask.show { display: flex; }
+  #pwBox {
+    width: min(86vw, 320px);
+    background: linear-gradient(160deg, #141a3e 0%, #0c1030 100%);
+    border: 1px solid rgba(150, 190, 255, .4);
+    border-radius: 22px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, .7), 0 0 40px rgba(90, 140, 255, .18);
+    padding: 24px 22px 20px;
+    text-align: center;
+    animation: pop .22s ease;
+  }
+  #pwBox.shake { animation: shake .35s ease; }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-8px); }
+    50% { transform: translateX(8px); }
+    75% { transform: translateX(-5px); }
+  }
+  #pwTitle { font-size: 17px; letter-spacing: 1px; margin-bottom: 14px; }
+  #pwInput {
+    width: 100%;
+    font-family: 'Fredoka', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    font-size: 15px; letter-spacing: 2px; color: #eaf2ff; text-align: center;
+    background: rgba(255, 255, 255, .08);
+    border: 1px solid rgba(150, 190, 255, .35);
+    border-radius: 12px; padding: 10px 12px; margin-bottom: 16px;
+  }
+  #pwInput:focus { outline: none; border-color: rgba(255, 190, 90, .7); }
+
+  /* ============ ⚙ 游戏配置面板 ============ */
+  #gearBtn {
+    position: fixed; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    z-index: 500; width: 46px; height: 46px;
+    border-radius: 50%; border: 1px solid rgba(150, 190, 255, .4);
+    background: rgba(16, 24, 58, .72);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    color: #cfe0ff; font-size: 22px; cursor: pointer;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .5);
+    transition: transform .15s;
+  }
+  #gearBtn:hover { transform: rotate(30deg) scale(1.08); }
+  #cfgPanel {
+    position: fixed; right: 16px; bottom: 72px;
+    z-index: 500;
+    width: min(92vw, 440px); max-height: min(68vh, 560px);
+    display: none; flex-direction: column;
+    background: rgba(13, 19, 46, .62);
+    backdrop-filter: blur(16px) saturate(1.3); -webkit-backdrop-filter: blur(16px) saturate(1.3);
+    border: 1px solid rgba(150, 190, 255, .35);
+    border-radius: 18px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .6), 0 0 40px rgba(90, 140, 255, .15);
+    overflow: hidden;
+  }
+  #cfgPanel.show { display: flex; animation: pop .22s ease; }
+  #cfgHead {
+    display: flex; align-items: center; gap: 8px;
+    padding: 12px 14px; cursor: move;
+    background: rgba(255, 255, 255, .06);
+    border-bottom: 1px solid rgba(150, 190, 255, .2);
+    flex: none; user-select: none; -webkit-user-select: none;
+  }
+  #cfgTitle { font-size: 15px; letter-spacing: 1px; }
+  #cfgHint { flex: 1; font-size: 10px; color: rgba(180, 200, 240, .5); text-align: right; font-family: 'Fredoka', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
+  .cfgMini {
+    flex: none; width: 26px; height: 26px; border-radius: 50%;
+    background: rgba(255, 255, 255, .12); color: #cfe0ff;
+    border: 1px solid rgba(180, 200, 255, .3); cursor: pointer; font-size: 12px;
+  }
+  #cfgList { flex: 1; overflow-y: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .cfgRow { display: flex; gap: 6px; align-items: center; }
+  .cfgInp {
+    font-family: 'Fredoka', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    font-size: 12px; color: #eaf2ff;
+    background: rgba(255, 255, 255, .08);
+    border: 1px solid rgba(150, 190, 255, .25);
+    border-radius: 9px; padding: 6px 8px; min-width: 0;
+  }
+  .cfgInp:focus { outline: none; border-color: rgba(255, 190, 90, .7); background: rgba(255, 255, 255, .12); }
+  .cfgPlanet { width: 56px; flex: none; }
+  .cfgName { width: 84px; flex: none; }
+  .cfgUrl { flex: 1; min-width: 90px; }
+  .cfgDel {
+    flex: none; width: 30px; height: 30px; border-radius: 8px;
+    background: rgba(255, 110, 90, .16); color: #ffb3a6;
+    border: 1px solid rgba(255, 130, 110, .4); cursor: pointer; font-size: 13px;
+  }
+  #cfgRowBtns, .cfgBtnRow {
+    flex: none; display: flex; gap: 8px; padding: 8px 12px 0; flex-wrap: wrap;
+  }
+  .cfgBtn {
+    flex: 1 1 auto; font-family: var(--font-fun); font-size: 13px; letter-spacing: 1px;
+    background: rgba(90, 150, 255, .18); color: #bcd6ff;
+    border: 1px solid rgba(120, 170, 255, .4); border-radius: 999px;
+    padding: 8px 12px; cursor: pointer; white-space: nowrap;
+  }
+  .cfgBtn:active { transform: scale(.95); }
+  #cfgRowBtns .cfgBtn { color: #ffd9a8; background: rgba(255, 180, 80, .16); border-color: rgba(255, 190, 100, .45); }
+  #cfgFoot {
+    flex: none; padding: 8px 14px 12px;
+    font-size: 10px; color: rgba(180, 200, 240, .55);
+    font-family: 'Fredoka', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  }
+  #gvNewWin {
+    flex: none; font-family: var(--font-fun); font-size: 14px;
+    background: rgba(90, 150, 255, .16); color: #a8c8ff;
+    border: 1px solid rgba(120, 170, 255, .45); border-radius: 999px;
+    padding: 6px 16px; cursor: pointer;
+  }
+  #gvNewWin:active { transform: scale(.94); }
+  @media (max-width: 720px) {
+    #gvTip { display: none; }
+    .cfgName { width: 64px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="nebula"></div>
+<div class="star-layer" id="starL1"><div class="star-drift" id="starD1"></div></div>
+<div class="star-layer" id="starL2"><div class="star-drift" id="starD2"></div></div>
+<div class="star-layer" id="starL3"><div class="star-drift" id="starD3"></div></div>
+
+<!-- 若这行字一直不消失，说明当前容器不执行脚本（常见于微信里直接点开 .html 附件），
+     请改用系统浏览器打开，或把本文件发布为在线链接后再访问 -->
+<div id="bootHint">🚀 太阳系引擎启动中…<br><small>若长时间停留在此，请用系统浏览器（Chrome / Safari）打开本文件</small></div>
+
+<div id="space"><div id="world">
+  <div id="sun"></div>
+  <div class="sun-label">太阳</div>
+</div></div>
+
+<div id="hint">太阳系游戏中心 · 点击星球开始冒险</div>
+<div id="version">v1.0 · 2026-12-31</div>
+
+<div id="modalMask">
+  <div id="modal">
+    <div id="modalDot"></div>
+    <div id="modalPlanet"></div>
+    <div id="modalName"></div>
+    <div id="modalDesc"></div>
+    <div class="btnRow">
+      <button class="btn btn-cancel" id="btnCancel">先逛逛</button>
+      <button class="btn btn-go" id="btnGo">开始冒险 🚀</button>
+    </div>
+  </div>
+</div>
+
+<div id="gameview">
+  <div id="gvBar">
+    <div id="gvDot"></div>
+    <div id="gvTitle"></div>
+    <div id="gvTip">若游戏区空白：系统会自动改用新窗口打开，也可手动点「↗ 新窗口」</div>
+    <button id="gvNewWin" title="用新标签页打开该游戏">↗ 新窗口</button>
+    <button id="gvClose">✕ 返回太阳系</button>
+  </div>
+  <div id="gvFrameWrap"><iframe id="gvFrame" title="game" allowfullscreen></iframe></div>
+</div>
+
+<div id="toast"></div>
+
+<button id="gearBtn" title="游戏配置面板">⚙</button>
+
+<div id="cfgPanel">
+  <div id="cfgHead">
+    <span id="cfgTitle">🎮 游戏配置面板</span>
+    <span id="cfgHint">拖动标题栏到屏幕边缘松手可收起</span>
+    <button class="cfgMini" id="cfgCollapse" title="收起">—</button>
+  </div>
+  <div id="cfgList"></div>
+  <div id="cfgRowBtns"><button class="cfgBtn" id="cfgAdd">＋ 新增游戏</button></div>
+  <div class="cfgBtnRow">
+    <button class="cfgBtn" id="cfgSave">💾 保存到本地</button>
+    <button class="cfgBtn" id="cfgReset">♻️ 恢复默认</button>
+  </div>
+  <div class="cfgBtnRow">
+    <button class="cfgBtn" id="cfgExport">⬇️ 导出配置 JSON</button>
+    <button class="cfgBtn" id="cfgImport">⬆️ 导入配置 JSON</button>
+  </div>
+  <div id="cfgFoot">修改即时生效，无需刷新页面；「保存到本地」后下次打开自动读取并覆盖 GAMES 默认值</div>
+</div>
+<input type="file" id="cfgFile" accept=".json,application/json" style="display:none">
+
+<div id="pwMask">
+  <div id="pwBox">
+    <div id="pwTitle">🔒 配置面板已加密</div>
+    <input id="pwInput" type="password" placeholder="请输入访问密码" autocomplete="off">
+    <div class="btnRow">
+      <button class="btn btn-cancel" id="pwCancel">取消</button>
+      <button class="btn btn-go" id="pwOk">解锁</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+ * ★★★ 游戏入口配置：整个页面只需要改这里 ★★★
+ *
+ * 如何新增/删除一个游戏：复制或删除 GAMES 中的一项即可，
+ * 页面上对应的行星会自动生成/消失，其他地方不用动。
+ *
+ * 字段说明：
+ *   id      唯一标识（英文小写，不要重复）
+ *   name    游戏名称（悬停提示与弹窗显示）
+ *   url     游戏地址。留空 "" = 建设中，点击显示「🔧 建设中」
+ *           GitHub Pages 地址格式：
+ *           https://你的用户名.github.io/仓库名/game1/index.html
+ *   desc    点击行星时弹窗里的简介
+ *   color   贴图加载失败时回退的纯色球主色（十六进制）
+ *   texture 行星真实贴图（NASA 系公开天文素材）。加载失败自动
+ *           回退为 color 纯色渐变球，不会出现空白或破图
+ *   size    行星显示直径（px）
+ *   orbit   轨道半径（px）
+ *   period  公转一圈所需秒数
+ *   spin    自转一圈所需秒数
+ *   start   初始相位角（度，错开各行星）
+ *   open    "iframe" = 确认后弹窗内嵌全屏打开
+ *           "blank"  = 新标签页打开
+ *           ※ 如果 iframe 方式打开后游戏区域空白（被目标站点的
+ *             X-Frame-Options / CSP 拦截），把该项改成 "blank" 即可
+ * ============================================================ */
+const GAMES = [
+  {
+    id: "mercury", name: "游戏1", planet: "水星",
+    url: "",   // 示例："https://你的用户名.github.io/solar-games/game1/index.html"
+    desc: "离太阳最近的星球，跑得最快！这里藏着第 1 个游戏。",
+    color: "#b8a48e",
+    texture: "https://www.solarsystemscope.com/textures/download/2k_mercury.jpg",
+    size: 26, orbit: 110, period: 8,  spin: 6,  start: 0,
+    open: "iframe"
+  },
+  {
+    id: "venus", name: "游戏2", planet: "金星",
+    url: "",
+    desc: "夜空中最亮的星，被厚厚的云层包裹。第 2 个游戏在这里。",
+    color: "#e8c46b",
+    texture: "https://www.solarsystemscope.com/textures/download/2k_venus_atmosphere.jpg",
+    size: 34, orbit: 158, period: 14, spin: 10, start: 45,
+    open: "iframe"
+  },
+  {
+    id: "earth", name: "游戏3", planet: "地球",
+    url: "",
+    desc: "我们的家园，蓝色弹珠。第 3 个游戏。",
+    color: "#4f94cd",
+    texture: "https://www.solarsystemscope.com/textures/download/2k_earth_daymap.jpg",
+    size: 38, orbit: 212, period: 20, spin: 9,  start: 100,
+    open: "iframe"
+  },
+  {
+    id: "mars", name: "游戏4", planet: "火星",
+    url: "",
+    desc: "红色的沙漠星球，火星车正在巡逻。第 4 个游戏。",
+    color: "#d1653f",
+    texture: "https://www.solarsystemscope.com/textures/download/2k_mars.jpg",
+    size: 30, orbit: 266, period: 30, spin: 9,  start: 160,
+    open: "iframe"
+  },
+  {
+    id: "jupiter", name: "游戏5", planet: "木星",
+    url: "",
+    desc: "行星之王，大红斑咆哮了三百年。第 5 个游戏。",
+    color: "#d8a367",
+    texture: "https://www.solarsystemscope.com/textures/download/2k_jupiter.jpg",
+    size: 62, orbit: 345, period: 50, spin: 6,  start: 230,
+    open: "iframe"
+  },
+  {
+    id: "saturn", name: "游戏6", planet: "土星",
+    url: "",
+    desc: "戴着草帽的巨人，光环美得不像话。第 6 个游戏。",
+    color: "#e3c78a",
+    texture: "https://www.solarsystemscope.com/textures/download/2k_saturn.jpg",
+    size: 54, orbit: 428, period: 70, spin: 7,  start: 310,
+    open: "iframe"
+  },
+  {
+    id: "uranus", name: "游戏7", planet: "天王星",
+    url: "",
+    desc: "躺着自转的冰巨星，淡蓝色很温柔。第 7 个游戏。",
+    color: "#7fd4d9",
+    texture: "https://www.solarsystemscope.com/textures/download/2k_uranus.jpg",
+    size: 42, orbit: 500, period: 90, spin: 8,  start: 40,
+    open: "iframe"
+  },
+  {
+    id: "neptune", name: "游戏8", planet: "海王星",
+    url: "",
+    desc: "太阳系边缘的风暴世界，风速快过音速。第 8 个游戏。",
+    color: "#4f6fd8",
+    texture: "https://www.solarsystemscope.com/textures/download/2k_neptune.jpg",
+    size: 41, orbit: 565, period: 110, spin: 8, start: 210,
+    open: "iframe"
+  }
+];
+/* ================== 配置区结束，以下为核心逻辑 ================== */
+
+(function () {
+  "use strict";
+
+  var space = document.getElementById("space");
+  var world = document.getElementById("world");
+  var toastEl = document.getElementById("toast");
+  var modalMask = document.getElementById("modalMask");
+  var gv = document.getElementById("gameview");
+  var gvFrame = document.getElementById("gvFrame");
+
+  document.getElementById("bootHint").style.display = "none"; // JS 能跑就撤掉静态提示
+
+  /* ---------- 工具 ---------- */
+  function shade(hex, pct) { // pct>0 变亮，<0 变暗
+    var n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+    function ch(c) { var t = pct > 0 ? c + (255 - c) * pct : c * (1 + pct); return Math.max(0, Math.min(255, Math.round(t))); }
+    return "rgb(" + ch(r) + "," + ch(g) + "," + ch(b) + ")";
+  }
+
+  var toastTimer = null;
+  function toast(msg, ms) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove("show"); }, ms || 1800);
+  }
+
+  /* ---------- 星空（三层视差 + 闪烁） ---------- */
+  function buildStarLayer(el, count, tileW, tileH, maxSize, alphaMax) {
+    var shadows = [], i, x, y, s, a;
+    for (i = 0; i < count; i++) {
+      x = Math.round(Math.random() * tileW);
+      y = Math.round(Math.random() * tileH);
+      s = 1 + Math.floor(Math.random() * maxSize);
+      a = (0.25 + Math.random() * alphaMax).toFixed(2);
+      shadows.push(x + "px " + y + "px 0 " + (s > 1 ? Math.floor(s / 2) : 0) + "px rgba(255,255,255," + a + ")");
+    }
+    // 复制一份铺在 +tileW 处，保证漂移循环无缝
+    for (i = 0; i < count; i++) {
+      x = Math.round(Math.random() * tileW) + tileW;
+      y = Math.round(Math.random() * tileH);
+      s = 1 + Math.floor(Math.random() * maxSize);
+      a = (0.25 + Math.random() * alphaMax).toFixed(2);
+      shadows.push(x + "px " + y + "px 0 " + (s > 1 ? Math.floor(s / 2) : 0) + "px rgba(255,255,255," + a + ")");
+    }
+    el.style.boxShadow = shadows.join(",");
+    el.style.width = tileW + "px";
+    el.style.height = tileH + "px";
+  }
+  buildStarLayer(document.getElementById("starD1"), 90, 1600, 1200, 2, .5);
+  buildStarLayer(document.getElementById("starD2"), 70, 1600, 1000, 2, .7);
+  buildStarLayer(document.getElementById("starD3"), 50, 1600, 900, 3, .9);
+  document.getElementById("starD1").style.animation = "drift1 240s linear infinite";
+  document.getElementById("starD2").style.animation = "drift2 150s linear infinite";
+  document.getElementById("starD3").style.animation = "drift1 90s linear infinite";
+
+  (function twinkles() { // 少量闪烁亮星
+    var i, d;
+    for (i = 0; i < 34; i++) {
+      d = document.createElement("div");
+      d.className = "tw";
+      var s = 1 + Math.random() * 2;
+      d.style.width = d.style.height = s + "px";
+      d.style.left = (Math.random() * 100) + "vw";
+      d.style.top = (Math.random() * 100) + "vh";
+      d.style.animationDuration = (2 + Math.random() * 4) + "s";
+      d.style.animationDelay = (Math.random() * 4) + "s";
+      document.body.appendChild(d);
+    }
+  })();
+
+  /* ---------- 配置层：默认 GAMES + 本地保存配置（localStorage 优先） ---------- */
+  var CFG_KEY = "solarGamesConfig_v1";
+  function normalizeGame(g, i) {
+    g = g || {};
+    var hexOk = typeof g.color === "string" && /^#[0-9a-fA-F]{6}$/.test(g.color);
+    function num(v, def) { v = Number(v); return isFinite(v) && v > 0 ? v : def; }
+    return {
+      id: String(g.id || "game_" + Date.now() + "_" + (i + 1)),
+      name: String(g.name || "新游戏"),
+      planet: String(g.planet || ("新行星" + (i + 1))),
+      url: String(g.url || ""),
+      desc: String(g.desc || "点击开始冒险！"),
+      color: hexOk ? g.color : "#8fa8c8",
+      texture: String(g.texture || ""),
+      size: num(g.size, 24),
+      orbit: num(g.orbit, 620),
+      period: num(g.period, 40),
+      spin: num(g.spin, 9),
+      start: (isFinite(Number(g.start)) ? Number(g.start) : Math.floor(Math.random() * 360)) % 360,
+      open: g.open === "blank" ? "blank" : "iframe"
+    };
+  }
+  function loadSaved() {
+    try {
+      var raw = localStorage.getItem(CFG_KEY);
+      if (!raw) return null;
+      var arr = JSON.parse(raw);
+      if (Array.isArray(arr) && arr.length) return arr.map(normalizeGame);
+    } catch (e) {}
+    return null;
+  }
+  var activeCfg = loadSaved() || GAMES.map(function (g, i) { return normalizeGame(g, i); });
+  function saveConfig(silent) {
+    try {
+      localStorage.setItem(CFG_KEY, JSON.stringify(activeCfg));
+      if (!silent) toast("💾 已保存到本地，下次打开自动读取");
+    } catch (e) {
+      if (!silent) toast("⚠️ 保存失败：当前环境不允许本地存储");
+    }
+  }
+
+  /* ---------- 依据配置生成行星（可整体重建，配置变更即时生效） ---------- */
+  var planets = []; // {cfg, pos, orbit, surface}
+  var createdNodes = [];
+  function buildWorld() {
+    createdNodes.forEach(function (n) { if (n.parentNode) n.parentNode.removeChild(n); });
+    createdNodes = [];
+    planets = [];
+    activeCfg.forEach(function (g) {
+    // 轨道圈
+    var orbit = document.createElement("div");
+    orbit.className = "orbit";
+    orbit.style.width = orbit.style.height = (g.orbit * 2) + "px";
+    world.appendChild(orbit);
+
+    // 行星容器（负责定位）
+    var pos = document.createElement("div");
+    pos.className = "planetPos";
+    pos.style.width = pos.style.height = g.size + "px";
+
+    // 星球本体（负责悬停缩放 + 纯色渐变兜底）
+    var pl = document.createElement("div");
+    pl.className = "planet";
+    pl.style.background = "radial-gradient(circle at 34% 30%, " + shade(g.color, .45) + " 0%, " + g.color + " 52%, " + shade(g.color, -.45) + " 100%)";
+
+    // 贴图层（贴图成功后覆盖在渐变之上；失败则保持渐变，绝不空白/破图）
+    var surface = document.createElement("div");
+    surface.style.cssText = "position:absolute;inset:0;border-radius:50%;background-size:cover;background-position:center;";
+    pl.appendChild(surface);
+
+    // 土星光环（含前半环，穿插感）
+    if (g.id === "saturn") {
+      var rw = g.size * 2.15, rh = g.size * 0.72;
+      var ringBack = document.createElement("div");
+      ringBack.className = "ring";
+      ringBack.style.width = rw + "px"; ringBack.style.height = rh + "px";
+      ringBack.style.borderWidth = Math.max(4, Math.round(g.size / 9)) + "px";
+      var ringFront = document.createElement("div");
+      ringFront.className = "ring front";
+      ringFront.style.width = rw + "px"; ringFront.style.height = rh + "px";
+      ringFront.style.borderWidth = Math.max(4, Math.round(g.size / 9)) + "px";
+      pos.appendChild(ringBack);
+      pos.appendChild(ringFront);
+    }
+
+    // 悬停名称提示
+    var label = document.createElement("div");
+    label.className = "p-label";
+    label.textContent = g.planet + " · " + (g.url ? g.name : g.name + "（建设中）");
+    pos.appendChild(label);
+
+    pos.appendChild(pl);
+    world.appendChild(pos);
+
+    // 贴图预加载：成功上贴图，失败静默回退纯色球
+    if (g.texture) {
+      var img = new Image();
+      img.onload = function () { surface.style.backgroundImage = "url('" + g.texture.replace(/'/g, "%27") + "')"; };
+      img.src = g.texture;
+    }
+
+    // 悬停时高亮对应轨道，并暂停整个太阳系的公转自转
+    pos.addEventListener("mouseenter", function () {
+      orbit.classList.add("hot");
+      if (!pauseStart) pauseStart = Date.now(); // 冻结时间轴
+    });
+    pos.addEventListener("mouseleave", function () {
+      orbit.classList.remove("hot");
+      resumeSpin(); // 时间轴解冻，无缝续转
+    });
+
+    // 点击行星
+    pos.addEventListener("click", function () { onPlanetClick(g); });
+
+    planets.push({ cfg: g, pos: pos, orbit: orbit, surface: surface });
+    createdNodes.push(orbit, pos);
+    });
+  }
+  buildWorld();
+
+  /* ---------- 公转 + 自转动画 ---------- */
+  var t0 = Date.now();
+  var pauseStart = 0; // >0 = 悬停暂停中（时间轴冻结点）
+  function resumeSpin() { if (pauseStart) { t0 += Date.now() - pauseStart; pauseStart = 0; } }
+  function tick() {
+    var now = Date.now();
+    var t = ((pauseStart ? pauseStart : now) - t0) / 1000;
+    for (var i = 0; i < planets.length; i++) {
+      var p = planets[i], c = p.cfg;
+      var ang = (c.start + t * 360 / c.period) * Math.PI / 180;
+      var x = Math.cos(ang) * c.orbit;
+      var y = Math.sin(ang) * c.orbit;
+      p.pos.style.left = x + "px";
+      p.pos.style.top = y + "px";
+      p.surface.style.transform = "rotate(" + (t * 360 / c.spin) + "deg)";
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+
+  /* ---------- 视角：滚轮缩放 + 拖动平移 + 双指缩放 ---------- */
+  var view = { x: 0, y: 0, s: 1 };
+  function applyView() {
+    world.style.transform = "translate(" + view.x + "px," + view.y + "px) scale(" + view.s + ")";
+    // 星空轻微反向视差
+    var f = 0.18;
+    document.getElementById("starL1").style.transform = "translate(" + (-view.x * f) + "px," + (-view.y * f) + "px)";
+    document.getElementById("starL2").style.transform = "translate(" + (-view.x * f * 1.6) + "px," + (-view.y * f * 1.6) + "px)";
+    document.getElementById("starL3").style.transform = "translate(" + (-view.x * f * 2.4) + "px," + (-view.y * f * 2.4) + "px)";
+  }
+  function clampScale(s) { return Math.max(0.4, Math.min(3, s)); }
+
+  // 滚轮：以光标为中心缩放
+  window.addEventListener("wheel", function (e) {
+    if (e.target.closest && (e.target.closest("#cfgPanel") || e.target.closest("#gearBtn") || e.target.closest("#gameview") || e.target.closest("#modalMask") || e.target.closest("#pwMask"))) return;
+    e.preventDefault();
+    var cx = window.innerWidth / 2, cy = window.innerHeight / 2;
+    var oldS = view.s;
+    var newS = clampScale(oldS * (e.deltaY < 0 ? 1.12 : 1 / 1.12));
+    if (newS === oldS) return;
+    // 保持光标下的世界点不动：P' = S - (S - C - P) * (s'/s)
+    var mx = e.clientX - cx - view.x, my = e.clientY - cy - view.y;
+    var k = newS / oldS;
+    view.x = e.clientX - cx - mx * k;
+    view.y = e.clientY - cy - my * k;
+    view.s = newS;
+    applyView();
+  }, { passive: false });
+
+  // 鼠标拖动平移（拖动时抑制行星 click）
+  var drag = null, moved = 0;
+  window.addEventListener("mousedown", function (e) {
+    if (e.target.closest && (e.target.closest("#gameview") || e.target.closest("#cfgPanel") || e.target.closest("#gearBtn") || e.target.closest("#modalMask") || e.target.closest("#pwMask"))) return;
+    drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y };
+    moved = 0;
+  });
+  window.addEventListener("mousemove", function (e) {
+    if (!drag) return;
+    var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    moved = Math.max(moved, Math.abs(dx) + Math.abs(dy));
+    view.x = drag.vx + dx; view.y = drag.vy + dy;
+    applyView();
+  });
+  window.addEventListener("mouseup", function () { drag = null; });
+
+  // 触屏：单指拖动 + 双指缩放
+  var touch = null;
+  window.addEventListener("touchstart", function (e) {
+    if (e.target.closest && (e.target.closest("#gameview") || e.target.closest("#cfgPanel") || e.target.closest("#gearBtn") || e.target.closest("#modalMask") || e.target.closest("#pwMask"))) return;
+    if (e.touches.length === 1) {
+      touch = { mode: "drag", x: e.touches[0].clientX, y: e.touches[0].clientY, vx: view.x, vy: view.y };
+      moved = 0;
+    } else if (e.touches.length === 2) {
+      var dx = e.touches[0].clientX - e.touches[1].clientX;
+      var dy = e.touches[0].clientY - e.touches[1].clientY;
+      touch = {
+        mode: "pinch",
+        d: Math.sqrt(dx * dx + dy * dy),
+        s: view.s,
+        cx: (e.touches[0].clientX + e.touches[1].clientX) / 2,
+        cy: (e.touches[0].clientY + e.touches[1].clientY) / 2,
+        vx: view.x, vy: view.y
+      };
+    }
+  }, { passive: false });
+  window.addEventListener("touchmove", function (e) {
+    if (!touch) return;
+    e.preventDefault();
+    var cx = window.innerWidth / 2, cy = window.innerHeight / 2;
+    if (touch.mode === "drag" && e.touches.length === 1) {
+      var dx = e.touches[0].clientX - touch.x, dy = e.touches[0].clientY - touch.y;
+      moved = Math.max(moved, Math.abs(dx) + Math.abs(dy));
+      view.x = touch.vx + dx; view.y = touch.vy + dy;
+      applyView();
+    } else if (touch.mode === "pinch" && e.touches.length === 2) {
+      var ddx = e.touches[0].clientX - e.touches[1].clientX;
+      var ddy = e.touches[0].clientY - e.touches[1].clientY;
+      var d = Math.sqrt(ddx * ddx + ddy * ddy);
+      var oldS = view.s;
+      var newS = clampScale(touch.s * (d / Math.max(20, touch.d)));
+      if (newS !== oldS) {
+        var mx = touch.cx - cx - view.x, my = touch.cy - cy - view.y;
+        var k = newS / oldS;
+        view.x = touch.cx - cx - mx * k;
+        view.y = touch.cy - cy - my * k;
+        view.s = newS;
+        applyView();
+      }
+    }
+  }, { passive: false });
+  window.addEventListener("touchend", function () { touch = null; });
+
+  // 拖动超过阈值时吞掉本次 click，避免拖完误开弹窗
+  window.addEventListener("click", function (e) {
+    if (moved > 6) { e.stopPropagation(); moved = 0; }
+  }, true);
+
+  /* ---------- 点击行星：确认弹窗 / 建设中 ---------- */
+  var selected = null;
+  function onPlanetClick(g) {
+    resumeSpin(); // 触屏点按会先触发 mouseenter，点开弹窗即恢复转动
+    if (!g.url) { toast("🔧 " + g.planet + " · " + g.name + " 建设中，敬请期待"); return; }
+    selected = g;
+    document.getElementById("modalDot").style.background =
+      "radial-gradient(circle at 34% 30%, " + shade(g.color, .45) + " 0%, " + g.color + " 55%, " + shade(g.color, -.45) + " 100%)";
+    document.getElementById("modalPlanet").textContent = "— " + g.planet + " —";
+    document.getElementById("modalName").textContent = g.name;
+    document.getElementById("modalDesc").textContent = g.desc;
+    modalMask.classList.add("show");
+  }
+  function closeModal() { modalMask.classList.remove("show"); selected = null; }
+  document.getElementById("btnCancel").addEventListener("click", closeModal);
+  modalMask.addEventListener("click", function (e) { if (e.target === modalMask) closeModal(); });
+  document.getElementById("btnGo").addEventListener("click", function () {
+    if (!selected) return;
+    var g = selected;
+    closeModal();
+    if (g.open === "blank") {
+      window.open(g.url, "_blank", "noopener");
+    } else {
+      openGameview(g);
+    }
+  });
+
+  /* ---------- iframe 全屏游戏视图（含内嵌拦截自动兜底） ---------- */
+  var currentGame = null;
+  var gvNewWin = document.getElementById("gvNewWin");
+
+  function fallbackToBlank(g, announce) {
+    if (g.open !== "blank") {
+      g.open = "blank";      // 自动把该项改成 blank，下次直接新窗口打开
+      saveConfig(true);
+    }
+    if (announce) toast("该游戏不支持内嵌，已为你新窗口打开", 2600);
+    var w = window.open(g.url, "_blank", "noopener");
+    if (!w && announce) toast("浏览器拦截了新窗口，请点顶栏「↗ 新窗口」", 3200);
+    closeGameview();
+  }
+
+  function openGameview(g) {
+    currentGame = g;
+    document.getElementById("gvTitle").textContent = g.planet + " · " + g.name;
+    document.getElementById("gvDot").style.background = g.color;
+    gv.classList.add("show");
+    // 尽力检测内嵌被拦：加载后同源可访问且内容为空 → 判定为拦截错误页，
+    // 跨域抛异常视为正常加载；检测失败也不会卡死，顶栏始终有「↗ 新窗口」兜底
+    gvFrame.onload = function () {
+      if (!gv.classList.contains("show") || currentGame !== g) return;
+      setTimeout(function () {
+        if (!gv.classList.contains("show") || currentGame !== g) return;
+        var blocked = false;
+        try {
+          var d = gvFrame.contentDocument;
+          if (d && (!d.body || d.body.childElementCount === 0)) blocked = true;
+        } catch (err) { blocked = false; }
+        if (blocked) fallbackToBlank(g, true);
+      }, 350);
+    };
+    gvFrame.onerror = function () {
+      if (currentGame === g && gv.classList.contains("show")) fallbackToBlank(g, true);
+    };
+    gvFrame.src = g.url;
+  }
+  function closeGameview() {
+    gv.classList.remove("show");
+    currentGame = null;
+    gvFrame.onload = null;
+    gvFrame.onerror = null;
+    gvFrame.src = "about:blank"; // 停掉游戏脚本，回到太阳系省电
+  }
+  gvNewWin.addEventListener("click", function () {
+    if (!currentGame) return;
+    window.open(currentGame.url, "_blank", "noopener");
+    if (currentGame.open !== "blank") { currentGame.open = "blank"; saveConfig(true); }
+    closeGameview();
+  });
+  document.getElementById("gvClose").addEventListener("click", closeGameview);
+
+  // Esc：关弹窗 / 退游戏
+  window.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" || e.keyCode === 27) {
+      if (gv.classList.contains("show")) closeGameview();
+      else if (pwMask.classList.contains("show")) hidePw();
+      else if (modalMask.classList.contains("show")) closeModal();
+      else if (cfgPanel.classList.contains("show")) collapsePanel();
+    }
+  });
+
+  /* ---------- 游戏配置面板 ---------- */
+  var gearBtn = document.getElementById("gearBtn");
+  var cfgPanel = document.getElementById("cfgPanel");
+  var cfgList = document.getElementById("cfgList");
+  var cfgFile = document.getElementById("cfgFile");
+
+  function togglePanel() { cfgPanel.classList.toggle("show"); }
+  function collapsePanel() { cfgPanel.classList.remove("show"); }
+
+  /* ---------- 密码门：⚙ 需先解锁（防误触；纯前端校验，懂查看源码者可见） ---------- */
+  var PW = "sy1806";
+  var pwMask = document.getElementById("pwMask");
+  var pwBox = document.getElementById("pwBox");
+  var pwInput = document.getElementById("pwInput");
+  var cfgUnlocked = false; // 本次页面打开期间解锁一次即可
+  function hidePw() { pwMask.classList.remove("show"); pwInput.value = ""; }
+  gearBtn.addEventListener("click", function () {
+    if (cfgUnlocked) { togglePanel(); return; }
+    pwMask.classList.add("show");
+    setTimeout(function () { try { pwInput.focus(); } catch (e) {} }, 60);
+  });
+  function tryUnlock() {
+    if (pwInput.value === PW) {
+      cfgUnlocked = true;
+      hidePw();
+      if (!cfgPanel.classList.contains("show")) togglePanel();
+      toast("🔓 已解锁配置面板");
+    } else {
+      pwBox.classList.remove("shake");
+      void pwBox.offsetWidth; // 重启动画
+      pwBox.classList.add("shake");
+      toast("❌ 密码错误，再想想？");
+      pwInput.value = "";
+      try { pwInput.focus(); } catch (e) {}
+    }
+  }
+  document.getElementById("pwOk").addEventListener("click", tryUnlock);
+  document.getElementById("pwCancel").addEventListener("click", hidePw);
+  pwInput.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" || e.keyCode === 13) tryUnlock();
+  });
+  pwMask.addEventListener("click", function (e) { if (e.target === pwMask) hidePw(); });
+
+  document.getElementById("cfgCollapse").addEventListener("click", collapsePanel);
+
+  var rebuildTimer = null;
+  function applyConfig() { // 输入即时生效（防抖重建太阳系，只重建行星不重建面板，输入框不失焦）
+    if (rebuildTimer) clearTimeout(rebuildTimer);
+    rebuildTimer = setTimeout(function () { buildWorld(); }, 200);
+  }
+
+  function renderPanel() {
+    cfgList.innerHTML = "";
+    activeCfg.forEach(function (g, i) {
+      var row = document.createElement("div");
+      row.className = "cfgRow";
+      function mkInp(val, ph, cls) {
+        var e = document.createElement("input");
+        e.className = "cfgInp " + cls; e.value = val; e.placeholder = ph;
+        return e;
+      }
+      var pInp = mkInp(g.planet, "行星名", "cfgPlanet");
+      var nInp = mkInp(g.name, "游戏名", "cfgName");
+      var uInp = mkInp(g.url, "游戏地址，留空=建设中", "cfgUrl");
+      pInp.addEventListener("input", function () { g.planet = pInp.value.trim() || "行星"; applyConfig(); });
+      nInp.addEventListener("input", function () { g.name = nInp.value.trim() || "新游戏"; applyConfig(); });
+      uInp.addEventListener("input", function () { g.url = uInp.value.trim(); applyConfig(); });
+
+      var del = document.createElement("button");
+      del.className = "cfgDel"; del.textContent = "🗑"; del.title = "删除该游戏";
+      del.addEventListener("click", function () {
+        activeCfg.splice(i, 1);
+        buildWorld(); renderPanel();
+        toast("已删除，别忘了「💾 保存到本地」");
+      });
+
+      row.appendChild(pInp); row.appendChild(nInp); row.appendChild(uInp); row.appendChild(del);
+      cfgList.appendChild(row);
+    });
+  }
+
+  document.getElementById("cfgAdd").addEventListener("click", function () {
+    var maxOrbit = 0;
+    activeCfg.forEach(function (g) { maxOrbit = Math.max(maxOrbit, g.orbit); });
+    var ng = normalizeGame({ planet: "新行星" + (activeCfg.length + 1), name: "新游戏", orbit: maxOrbit + 55 });
+    activeCfg.push(ng);
+    buildWorld(); renderPanel();
+    toast("已新增行星，填好地址后记得「💾 保存到本地」");
+  });
+  document.getElementById("cfgSave").addEventListener("click", function () { saveConfig(false); });
+  document.getElementById("cfgReset").addEventListener("click", function () {
+    try { localStorage.removeItem(CFG_KEY); } catch (e) {}
+    activeCfg = GAMES.map(function (g, i) { return normalizeGame(g, i); });
+    buildWorld(); renderPanel();
+    toast("♻️ 已恢复默认配置");
+  });
+  document.getElementById("cfgExport").addEventListener("click", function () {
+    var blob = new Blob([JSON.stringify(activeCfg, null, 2)], { type: "application/json" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "solar-games-config.json";
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    toast("⬇️ 已导出 solar-games-config.json");
+  });
+  document.getElementById("cfgImport").addEventListener("click", function () { cfgFile.value = ""; cfgFile.click(); });
+  cfgFile.addEventListener("change", function () {
+    var f = cfgFile.files && cfgFile.files[0];
+    if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function () {
+      try {
+        var arr = JSON.parse(rd.result);
+        if (!Array.isArray(arr) || !arr.length) throw new Error("bad config");
+        activeCfg = arr.map(normalizeGame);
+        saveConfig(true);
+        buildWorld(); renderPanel();
+        toast("⬆️ 导入成功，共 " + activeCfg.length + " 个游戏");
+      } catch (e) {
+        toast("⚠️ 导入失败：不是有效的配置 JSON");
+      }
+    };
+    rd.readAsText(f);
+  });
+
+  // 面板可拖动；拖到屏幕边缘（40px 内）松手即收起
+  (function panelDrag() {
+    var drag = null;
+    function start(x, y) {
+      var r = cfgPanel.getBoundingClientRect();
+      cfgPanel.style.left = r.left + "px";
+      cfgPanel.style.top = r.top + "px";
+      cfgPanel.style.right = "auto";
+      cfgPanel.style.bottom = "auto";
+      drag = { dx: x - r.left, dy: y - r.top };
+    }
+    function move(x, y) {
+      if (!drag) return;
+      var r = cfgPanel.getBoundingClientRect();
+      var nx = Math.max(8, Math.min(window.innerWidth - Math.min(160, r.width), x - drag.dx));
+      var ny = Math.max(8, Math.min(window.innerHeight - 40, y - drag.dy));
+      cfgPanel.style.left = nx + "px";
+      cfgPanel.style.top = ny + "px";
+    }
+    function end() {
+      if (!drag) return;
+      var r = cfgPanel.getBoundingClientRect();
+      var near = Math.min(r.left, r.top, window.innerWidth - r.right, window.innerHeight - r.bottom);
+      if (near < 40) collapsePanel();
+      drag = null;
+    }
+    var head = document.getElementById("cfgHead");
+    head.addEventListener("mousedown", function (e) {
+      if (e.target.closest && e.target.closest("button")) return;
+      start(e.clientX, e.clientY);
+      e.preventDefault();
+    });
+    window.addEventListener("mousemove", function (e) { move(e.clientX, e.clientY); });
+    window.addEventListener("mouseup", end);
+    head.addEventListener("touchstart", function (e) {
+      if (e.target.closest && e.target.closest("button")) return;
+      if (e.touches[0]) start(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+    window.addEventListener("touchmove", function (e) {
+      if (drag && e.touches[0]) { move(e.touches[0].clientX, e.touches[0].clientY); e.preventDefault(); }
+    }, { passive: false });
+    window.addEventListener("touchend", end);
+  })();
+
+  renderPanel();
+  applyView();
+})();
+</script>
+</body>
+</html>
